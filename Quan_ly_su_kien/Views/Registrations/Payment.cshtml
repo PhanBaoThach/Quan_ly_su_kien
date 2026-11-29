@@ -1,0 +1,285 @@
+@model Quan_ly_su_kien.Models.Registration
+@{
+    ViewData["Title"] = "Thanh Toán Đơn Vé #" + Model.Id.ToString("D6");
+    var amount = (long)Model.TotalPrice;
+    var transferSyntax = $"EM {Model.Id} {(Model.User?.PhoneNumber ?? "0987654321")}";
+    var qrUrl = $"https://api.vietqr.io/image/970422-0987654321-compact2.jpg?amount={amount}&addInfo={Uri.EscapeDataString(transferSyntax)}&accountName={Uri.EscapeDataString("NGUYEN THI B")}";
+}
+
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Trang Chủ</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Events" class="text-decoration-none text-muted">Sự Kiện</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="EventDetail" asp-route-id="@Model.EventId" class="text-decoration-none text-muted">@(Model.Event?.Title ?? "Chi Tiết")</a></li>
+            <li class="breadcrumb-item active text-primary fw-semibold" aria-current="page">Thanh Toán Đơn Vé</li>
+        </ol>
+    </nav>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4 p-3 bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                    <i class="fas fa-check"></i>
+                </span>
+                <span class="fw-semibold text-success small">1. Đăng ký thông tin vé</span>
+            </div>
+            <div class="text-muted"><i class="fas fa-arrow-right"></i></div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                    2
+                </span>
+                <span class="fw-bold text-primary small">2. Thanh toán ngân hàng</span>
+            </div>
+            <div class="text-muted"><i class="fas fa-arrow-right"></i></div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-light text-muted border rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                    3
+                </span>
+                <span class="text-muted small">3. Nhận vé điện tử &amp; QR</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                <div class="card-header bg-primary text-white p-3 border-0">
+                    <h6 class="fw-bold mb-0">
+                        <i class="fas fa-receipt me-2"></i>Chi Tiết Đơn Đăng Ký #@Model.Id.ToString("D6")
+                    </h6>
+                </div>
+                <div class="card-body p-4 bg-white">
+                    <h5 class="fw-bold text-dark mb-1">@(Model.Event?.Title ?? "Sự kiện")</h5>
+                    <div class="text-muted small mb-3">
+                        <div><i class="fas fa-calendar-alt text-primary me-2"></i>@(Model.Event?.StartDate.ToString("HH:mm - dd/MM/yyyy"))</div>
+                        <div><i class="fas fa-map-marker-alt text-danger me-2"></i>@(Model.Event?.Location)</div>
+                    </div>
+
+                    <hr class="my-3 border-secondary border-opacity-10" />
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">Hạng vé:</span>
+                        <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1">@(Model.TicketType?.TypeName ?? "Vé sự kiện")</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">Số lượng đặt:</span>
+                        <strong class="text-dark">@Model.Quantity vé</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">Đơn giá:</span>
+                        <span class="text-muted">@(Model.TicketType?.Price.ToString("N0") ?? "0") ₫</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-muted small">Người nhận vé:</span>
+                        <strong class="text-dark">@(Model.User?.FullName ?? Model.User?.UserName ?? "Khách hàng")</strong>
+                    </div>
+
+                    <div class="p-3 bg-light rounded-4 d-flex justify-content-between align-items-center mb-0">
+                        <div>
+                            <span class="small text-muted d-block">Tổng tiền thanh toán:</span>
+                            <span class="fs-3 fw-bold text-primary">@Model.TotalPrice.ToString("N0") ₫</span>
+                        </div>
+                        <span class="badge bg-warning text-dark px-3 py-2 rounded-pill">
+                            <i class="fas fa-clock me-1"></i> Chờ thanh toán
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white border-start border-4 border-info">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info p-2 me-2 d-inline-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+                        <i class="fas fa-university"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Tài Khoản Ngân Hàng Demo</h6>
+                        <small class="text-muted">Dùng để test tính năng thanh toán</small>
+                    </div>
+                </div>
+
+                <div class="bg-light p-3 rounded-3 small">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted">Ngân hàng:</span>
+                        <strong class="text-dark">MB Bank (Ngân Hàng Quân Đội)</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted">Số tài khoản:</span>
+                        <div class="d-flex align-items-center gap-1">
+                            <strong class="text-primary fs-6 font-monospace" id="demoAccNum">0987654321</strong>
+                            <button type="button" class="btn btn-sm btn-link text-primary p-0" onclick="copyText('0987654321')" title="Sao chép">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted">Chủ tài khoản:</span>
+                        <strong class="text-dark">NGUYEN THI B</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted">Số tiền:</span>
+                        <strong class="text-danger fs-6">@Model.TotalPrice.ToString("N0") ₫</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="text-muted">Cú pháp CK:</span>
+                        <div class="d-flex align-items-center gap-1 text-end">
+                            <strong class="text-dark font-monospace" id="demoSyntax">@transferSyntax</strong>
+                            <button type="button" class="btn btn-sm btn-link text-primary p-0" onclick="copyText('@transferSyntax')" title="Sao chép">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+                <h5 class="fw-bold text-dark mb-3">
+                    <i class="fas fa-credit-card text-primary me-2"></i>Chọn Phương Thức Thanh Toán
+                </h5>
+
+                <ul class="nav nav-pills nav-fill gap-2 p-1 bg-light rounded-pill mb-4" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-pill fw-semibold py-2" id="tab-qr-btn" data-bs-toggle="pill" data-bs-target="#tab-qr" type="button" role="tab">
+                            <i class="fas fa-qrcode me-2"></i>Quét Mã VietQR
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-pill fw-semibold py-2" id="tab-atm-btn" data-bs-toggle="pill" data-bs-target="#tab-atm" type="button" role="tab">
+                            <i class="fas fa-credit-card me-2"></i>Thẻ ATM / Ngân Hàng
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active text-center py-2" id="tab-qr" role="tabpanel">
+                        <div class="p-3 border rounded-4 d-inline-block bg-white shadow-sm mb-3 position-relative">
+                            <img src="@qrUrl" alt="Mã VietQR" class="img-fluid rounded-3" style="max-width: 250px; width: 100%;" onerror="this.onerror=null;this.src='https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=EM-@Model.Id';" />
+                            <div class="mt-2 small text-muted font-monospace">Mã đơn: #@Model.Id.ToString("D6")</div>
+                        </div>
+
+                        <div class="text-start mx-auto p-3 bg-light rounded-3 mb-4" style="max-width: 450px;">
+                            <div class="small fw-semibold text-secondary mb-2">Hướng dẫn quét mã thanh toán:</div>
+                            <ol class="small text-muted mb-0 ps-3">
+                                <li class="mb-1">Mở ứng dụng Ngân hàng bất kỳ trên điện thoại (MB, Vietcombank, Techcombank, BIDV...).</li>
+                                <li class="mb-1">Chọn tính năng <strong>Quét QR (QR Pay)</strong> và hướng camera vào mã ở trên.</li>
+                                <li>Kiểm tra số tiền <strong>@Model.TotalPrice.ToString("N0") ₫</strong> và bấm chuyển tiền.</li>
+                            </ol>
+                        </div>
+
+                        <form asp-action="ConfirmPayment" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="paymentMethod" value="VietQR" />
+                            <button type="submit" class="btn btn-success btn-lg rounded-pill px-5 shadow-sm fw-bold">
+                                <i class="fas fa-check-circle me-2"></i>Xác Nhận Đã Chuyển Khoản Thành Công
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="tab-pane fade py-2" id="tab-atm" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="small text-muted fw-semibold">Chọn ngân hàng phát hành thẻ:</span>
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-pill" onclick="fillDemoCard()">
+                                <i class="fas fa-magic me-1"></i> Điền Thẻ Demo Test
+                            </button>
+                        </div>
+
+                        <div class="row g-2 mb-4">
+                            <div class="col-3">
+                                <input type="radio" class="btn-check" name="bankSelect" id="bankMB" value="MB" checked onchange="updateBankCode('MB')" />
+                                <label class="btn btn-outline-secondary w-100 p-2 rounded-3 text-center fw-bold small" for="bankMB">MB Bank</label>
+                            </div>
+                            <div class="col-3">
+                                <input type="radio" class="btn-check" name="bankSelect" id="bankVCB" value="VCB" onchange="updateBankCode('VCB')" />
+                                <label class="btn btn-outline-secondary w-100 p-2 rounded-3 text-center fw-bold small" for="bankVCB">VCB</label>
+                            </div>
+                            <div class="col-3">
+                                <input type="radio" class="btn-check" name="bankSelect" id="bankTCB" value="TCB" onchange="updateBankCode('TCB')" />
+                                <label class="btn btn-outline-secondary w-100 p-2 rounded-3 text-center fw-bold small" for="bankTCB">Techcom</label>
+                            </div>
+                            <div class="col-3">
+                                <input type="radio" class="btn-check" name="bankSelect" id="bankBIDV" value="BIDV" onchange="updateBankCode('BIDV')" />
+                                <label class="btn btn-outline-secondary w-100 p-2 rounded-3 text-center fw-bold small" for="bankBIDV">BIDV</label>
+                            </div>
+                        </div>
+
+                        <form asp-action="ConfirmPayment" method="post" id="atmPaymentForm">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="paymentMethod" value="ATM" />
+                            <input type="hidden" name="bankCode" id="hiddenBankCode" value="MB" />
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-secondary">Số thẻ ATM / Tài khoản ngân hàng Demo *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white"><i class="fas fa-credit-card text-muted"></i></span>
+                                    <input type="text" name="accountNumber" id="inputCardNum" class="form-control" placeholder="9704 2292 0987 6543" value="9704 2292 0987 6543" required />
+                                </div>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-7">
+                                    <label class="form-label small fw-semibold text-secondary">Tên chủ thẻ (Không dấu) *</label>
+                                    <input type="text" name="cardHolder" id="inputCardHolder" class="form-control text-uppercase" placeholder="NGUYEN THI B" value="NGUYEN THI B" required />
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-semibold text-secondary">Ngày phát hành *</label>
+                                    <input type="text" name="cardDate" id="inputCardDate" class="form-control" placeholder="MM/YY" value="03/24" required />
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label small fw-semibold text-secondary">Mã xác thực OTP (Mô phỏng: 123456) *</label>
+                                <input type="text" name="otp" id="inputOtp" class="form-control" placeholder="123456" value="123456" required />
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-lg rounded-pill w-100 shadow-sm fw-bold">
+                                <i class="fas fa-shield-alt me-2"></i>Xác Nhận Thanh Toán Ngân Hàng (@Model.TotalPrice.ToString("N0") ₫)
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <hr class="my-4 border-secondary border-opacity-10" />
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <form asp-action="CancelPendingPayment" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy đơn đặt vé này?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit" class="btn btn-link text-danger text-decoration-none small p-0">
+                            <i class="fas fa-times me-1"></i> Hủy đơn đặt vé này
+                        </button>
+                    </form>
+
+                    <div class="text-muted small">
+                        <i class="fas fa-lock text-success me-1"></i> Cổng thanh toán mã hóa an toàn 256-bit SSL
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copyText(txt) {
+            navigator.clipboard.writeText(txt).then(function() {
+                alert('Đã sao chép: ' + txt);
+            });
+        }
+
+        function updateBankCode(code) {
+            var el = document.getElementById('hiddenBankCode');
+            if (el) el.value = code;
+        }
+
+        function fillDemoCard() {
+            document.getElementById('inputCardNum').value = '9704 2292 0987 6543';
+            document.getElementById('inputCardHolder').value = 'NGUYEN THI B';
+            document.getElementById('inputCardDate').value = '03/24';
+            document.getElementById('inputOtp').value = '123456';
+        }
+    </script>
+}

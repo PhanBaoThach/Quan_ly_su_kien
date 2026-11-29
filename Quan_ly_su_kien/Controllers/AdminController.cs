@@ -418,13 +418,23 @@ namespace Quan_ly_su_kien.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Route("~/Admin/SaveConfigs")]
+        [Route("~/Admin/Configs")]
         public async Task<IActionResult> SaveConfigs(Dictionary<string, string> configs)
         {
             if (configs != null)
             {
                 foreach (var item in configs)
                 {
-                    var conf = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == item.Key);
+                    SystemConfig? conf = null;
+                    if (int.TryParse(item.Key, out int configId))
+                    {
+                        conf = await _context.SystemConfigs.FindAsync(configId);
+                    }
+                    if (conf == null)
+                    {
+                        conf = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == item.Key);
+                    }
                     if (conf != null)
                     {
                         conf.ConfigValue = item.Value ?? string.Empty;
@@ -439,6 +449,7 @@ namespace Quan_ly_su_kien.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Route("~/Admin/CreateConfig")]
         public async Task<IActionResult> CreateConfig(SystemConfig model)
         {
             if (string.IsNullOrWhiteSpace(model.ConfigKey) || string.IsNullOrWhiteSpace(model.ConfigValue))
@@ -464,6 +475,7 @@ namespace Quan_ly_su_kien.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Route("~/Admin/EditConfig")]
         public async Task<IActionResult> EditConfig(SystemConfig model)
         {
             var conf = await _context.SystemConfigs.FindAsync(model.Id);
@@ -483,6 +495,8 @@ namespace Quan_ly_su_kien.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Route("~/Admin/DeleteConfig")]
+        [Route("~/Admin/DeleteConfig/{id}")]
         public async Task<IActionResult> DeleteConfig(int id)
         {
             var conf = await _context.SystemConfigs.FindAsync(id);
@@ -501,24 +515,52 @@ namespace Quan_ly_su_kien.Controllers
 
         private async Task EnsureDefaultConfigsAsync()
         {
-            var defaultConfigs = new List<SystemConfig>
+            var keyMapping = new Dictionary<string, (string vnKey, string defaultVal, string desc)>
             {
-                new SystemConfig { ConfigKey = "SiteName", ConfigValue = "EventMana - Nền Tảng Quản Lý Sự Kiện", Description = "Tên thương hiệu và tiêu đề mặc định của hệ thống" },
-                new SystemConfig { ConfigKey = "AdminEmail", ConfigValue = "admin@eventmana.vn", Description = "Địa chỉ email quản trị viên tiếp nhận thông tin hệ thống" },
-                new SystemConfig { ConfigKey = "DefaultPageSize", ConfigValue = "10", Description = "Số lượng bản ghi hiển thị trên mỗi trang phân trang" },
-                new SystemConfig { ConfigKey = "MaxTicketsPerUser", ConfigValue = "5", Description = "Số lượng vé tối đa một tài khoản được phép đăng ký cho mỗi sự kiện" },
-                new SystemConfig { ConfigKey = "AllowRegistration", ConfigValue = "True", Description = "Cho phép người dùng mới đăng ký tài khoản tự do (True/False)" },
-                new SystemConfig { ConfigKey = "MaintenanceMode", ConfigValue = "False", Description = "Kích hoạt chế độ bảo trì toàn bộ hệ thống (True/False)" },
-                new SystemConfig { ConfigKey = "NotificationReminderDays", ConfigValue = "3", Description = "Số ngày trước khi sự kiện bắt đầu để gửi thông báo nhắc lịch" },
-                new SystemConfig { ConfigKey = "SupportHotline", ConfigValue = "1900 6868", Description = "Số tổng đài hotline hỗ trợ kỹ thuật và chăm sóc khách hàng" }
+                { "SiteName", ("Tên Website", "EventMana - Nền Tảng Quản Lý Sự Kiện", "Tên thương hiệu và tiêu đề mặc định của hệ thống") },
+                { "AdminEmail", ("Email Quản Trị", "admin@eventmana.vn", "Địa chỉ email quản trị viên tiếp nhận thông tin hệ thống") },
+                { "DefaultPageSize", ("Số Dòng Mỗi Trang", "10", "Số lượng bản ghi hiển thị trên mỗi trang phân trang") },
+                { "MaxTicketsPerUser", ("Số Vé Tối Đa Mỗi Người", "5", "Số lượng vé tối đa một tài khoản được phép đăng ký cho mỗi sự kiện") },
+                { "AllowRegistration", ("Cho Phép Đăng Ký", "True", "Cho phép người dùng mới đăng ký tài khoản tự do (True/False)") },
+                { "MaintenanceMode", ("Chế Độ Bảo Trì", "False", "Kích hoạt chế độ bảo trì toàn bộ hệ thống (True/False)") },
+                { "NotificationReminderDays", ("Số Ngày Nhắc Lịch", "3", "Số ngày trước khi sự kiện bắt đầu để gửi thông báo nhắc lịch") },
+                { "SupportHotline", ("Hotline Hỗ Trợ", "1900 6868", "Số tổng đài hotline hỗ trợ kỹ thuật và chăm sóc khách hàng") },
+                { "Version", ("Phiên Bản Hệ Thống", "1.0.0", "Phiên bản phát hành hiện tại của nền tảng EventMana") }
             };
 
-            var hasChanges = false;
-            foreach (var item in defaultConfigs)
+            var existingConfigs = await _context.SystemConfigs.ToListAsync();
+            bool hasChanges = false;
+
+            foreach (var item in keyMapping)
             {
-                if (!await _context.SystemConfigs.AnyAsync(c => c.ConfigKey == item.ConfigKey))
+                var oldConf = existingConfigs.FirstOrDefault(c => c.ConfigKey == item.Key);
+                var vnConf = existingConfigs.FirstOrDefault(c => c.ConfigKey == item.Value.vnKey);
+
+                if (oldConf != null)
                 {
-                    _context.SystemConfigs.Add(item);
+                    if (vnConf == null)
+                    {
+                        oldConf.ConfigKey = item.Value.vnKey;
+                        if (string.IsNullOrEmpty(oldConf.Description) || oldConf.Description == "Tên website" || oldConf.Description == "Email quản trị")
+                        {
+                            oldConf.Description = item.Value.desc;
+                        }
+                        hasChanges = true;
+                    }
+                    else
+                    {
+                        _context.SystemConfigs.Remove(oldConf);
+                        hasChanges = true;
+                    }
+                }
+                else if (vnConf == null)
+                {
+                    _context.SystemConfigs.Add(new SystemConfig
+                    {
+                        ConfigKey = item.Value.vnKey,
+                        ConfigValue = item.Value.defaultVal,
+                        Description = item.Value.desc
+                    });
                     hasChanges = true;
                 }
             }

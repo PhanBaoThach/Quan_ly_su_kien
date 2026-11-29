@@ -1,8 +1,22 @@
 @model Event
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject Quan_ly_su_kien.Data.ApplicationDbContext DbContext
 @{
     ViewData["Title"] = Model.Title;
-    bool isOpen = Model.Status == "Open" && Model.EndDate > DateTime.Now;
+    bool isOpen = Model.Status == "Open";
     var availableTickets = Model.TicketTypes.Where(t => t.IsActive && (t.QuantityAvailable > 0 || (t.QuantityTotal - t.SoldQuantity) > 0)).ToList();
+    ApplicationUser? currentUser = null;
+    if (SignInManager.IsSignedIn(User))
+    {
+        currentUser = await UserManager.GetUserAsync(User);
+    }
+    bool isAttendee = SignInManager.IsSignedIn(User) && User.IsInRole("Attendee");
+    bool isOrganizer = SignInManager.IsSignedIn(User) && User.IsInRole("Organizer");
+    bool isAdmin = SignInManager.IsSignedIn(User) && User.IsInRole("Admin");
+    bool isOwner = currentUser != null && Model.OrganizerId == currentUser.Id;
+    var maintenanceConfig = DbContext.SystemConfigs.FirstOrDefault(c => c.ConfigKey == "Chế Độ Bảo Trì" || c.ConfigKey == "MaintenanceMode");
+    bool isMaintenance = maintenanceConfig != null && maintenanceConfig.ConfigValue.Equals("True", StringComparison.OrdinalIgnoreCase);
 }
 
 <div class="container py-4">
@@ -137,9 +151,22 @@
                                 </div>
                                 @if (isOpen && remaining > 0)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill w-100 fw-semibold" onclick="openBookingModal(@ticket.Id, @ticket.Price, '@ticket.TypeName', @remaining)">
-                                        <i class="fas fa-ticket-alt me-1"></i> Chọn Loại Vé Này
-                                    </button>
+                                    @if (isMaintenance && !isAdmin)
+                                    {
+                                        <span class="badge bg-warning text-dark rounded-pill py-2 w-100"><i class="fas fa-tools me-1"></i>Đang Bảo Trì</span>
+                                    }
+                                    else if (isAttendee)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill w-100 fw-semibold" onclick="openBookingModal(@ticket.Id, @ticket.Price, '@ticket.TypeName', @remaining)">
+                                            <i class="fas fa-ticket-alt me-1"></i> Chọn Loại Vé Này
+                                        </button>
+                                    }
+                                    else if (!SignInManager.IsSignedIn(User))
+                                    {
+                                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-sm btn-outline-primary rounded-pill w-100 fw-semibold">
+                                            <i class="fas fa-sign-in-alt me-1"></i> Đăng Nhập Để Đặt Vé
+                                        </a>
+                                    }
                                 }
                                 else if (remaining <= 0)
                                 {
@@ -151,10 +178,37 @@
 
                     @if (isOpen && availableTickets.Any())
                     {
-                        var firstTicket = availableTickets.First();
-                        <button type="button" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold shadow-sm" onclick="openBookingModal(@firstTicket.Id, @firstTicket.Price, '@firstTicket.TypeName', @firstTicket.QuantityAvailable)">
-                            <i class="fas fa-shopping-cart me-2"></i>Đăng Ký Đặt Vé Ngay
-                        </button>
+                        @if (isMaintenance && !isAdmin)
+                        {
+                            <div class="alert alert-warning text-center py-2 mb-0 small rounded-pill fw-semibold">
+                                <i class="fas fa-tools me-1"></i> Hệ thống đang bảo trì, tạm dừng đặt vé
+                            </div>
+                        }
+                        else if (isAttendee)
+                        {
+                            var firstTicket = availableTickets.First();
+                            <button type="button" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold shadow-sm" onclick="openBookingModal(@firstTicket.Id, @firstTicket.Price, '@firstTicket.TypeName', @firstTicket.QuantityAvailable)">
+                                <i class="fas fa-shopping-cart me-2"></i>Đăng Ký Đặt Vé Ngay
+                            </button>
+                        }
+                        else if (!SignInManager.IsSignedIn(User))
+                        {
+                            <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn btn-primary w-100 py-2 rounded-pill fw-semibold shadow-sm">
+                                <i class="fas fa-sign-in-alt me-2"></i>Đăng Nhập Người Tham Gia Để Đặt Vé
+                            </a>
+                        }
+                        else if (isOwner)
+                        {
+                            <a asp-controller="Events" asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-primary w-100 py-2 rounded-pill fw-semibold shadow-sm">
+                                <i class="fas fa-cog me-2"></i>Quản Lý Vé Sự Kiện Của Bạn
+                            </a>
+                        }
+                        else
+                        {
+                            <div class="alert alert-secondary text-center py-2 mb-0 small rounded-pill">
+                                <i class="fas fa-info-circle me-1"></i> Đăng ký vé chỉ dành cho Người Tham Gia
+                            </div>
+                        }
                     }
                     else if (!isOpen)
                     {
@@ -184,7 +238,7 @@
     </div>
 </div>
 
-@if (isOpen && availableTickets.Any())
+@if (isOpen && (!isMaintenance || isAdmin) && isAttendee && availableTickets.Any())
 {
     <div class="modal fade" id="modalBooking" tabindex="-1" aria-labelledby="modalBookingLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">

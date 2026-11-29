@@ -244,9 +244,14 @@ namespace Quan_ly_su_kien.Data
             if (!context.SystemConfigs.Any())
             {
                 context.SystemConfigs.AddRange(
-                    new SystemConfig { ConfigKey = "SiteName", ConfigValue = "EventMana - Nền Tảng Quản Lý Sự Kiện", Description = "Tên website" },
-                    new SystemConfig { ConfigKey = "AdminEmail", ConfigValue = "kkaitou37@gmail.com", Description = "Email quản trị" },
-                    new SystemConfig { ConfigKey = "Version", ConfigValue = "1.0.0", Description = "Phiên bản hệ thống" }
+                    new SystemConfig { ConfigKey = "Tên Website", ConfigValue = "EventMana - Nền Tảng Quản Lý Sự Kiện", Description = "Tên thương hiệu và tiêu đề mặc định của hệ thống" },
+                    new SystemConfig { ConfigKey = "Email Quản Trị", ConfigValue = "admin@eventmana.vn", Description = "Địa chỉ email quản trị viên tiếp nhận thông tin hệ thống" },
+                    new SystemConfig { ConfigKey = "Số Dòng Mỗi Trang", ConfigValue = "10", Description = "Số lượng bản ghi hiển thị trên mỗi trang phân trang" },
+                    new SystemConfig { ConfigKey = "Số Vé Tối Đa Mỗi Người", ConfigValue = "5", Description = "Số lượng vé tối đa một tài khoản được phép đăng ký cho mỗi sự kiện" },
+                    new SystemConfig { ConfigKey = "Cho Phép Đăng Ký", ConfigValue = "True", Description = "Cho phép người dùng mới đăng ký tài khoản tự do (True/False)" },
+                    new SystemConfig { ConfigKey = "Chế Độ Bảo Trì", ConfigValue = "False", Description = "Kích hoạt chế độ bảo trì toàn bộ hệ thống (True/False)" },
+                    new SystemConfig { ConfigKey = "Số Ngày Nhắc Lịch", ConfigValue = "3", Description = "Số ngày trước khi sự kiện bắt đầu để gửi thông báo nhắc lịch" },
+                    new SystemConfig { ConfigKey = "Hotline Hỗ Trợ", ConfigValue = "1900 6868", Description = "Số tổng đài hotline hỗ trợ kỹ thuật và chăm sóc khách hàng" }
                 );
                 await context.SaveChangesAsync();
             }

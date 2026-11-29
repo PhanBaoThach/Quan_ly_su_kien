@@ -137,6 +137,13 @@ namespace Quan_ly_su_kien.Controllers
         [HttpGet]
         public async Task<IActionResult> Register(string? returnUrl = null)
         {
+            var allowRegConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Cho Phép Đăng Ký" || c.ConfigKey == "AllowRegistration");
+            if (allowRegConfig != null && allowRegConfig.ConfigValue.Equals("False", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = "Hệ thống hiện đang tạm đóng đăng ký tài khoản mới theo chính sách quản trị.";
+                return RedirectToAction("Login");
+            }
+
             if (User.Identity != null && User.Identity.IsAuthenticated)
             {
                 var currentUser = await _userManager.GetUserAsync(User);
@@ -151,6 +158,13 @@ namespace Quan_ly_su_kien.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterViewModel model, string? returnUrl = null)
         {
+            var allowRegConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Cho Phép Đăng Ký" || c.ConfigKey == "AllowRegistration");
+            if (allowRegConfig != null && allowRegConfig.ConfigValue.Equals("False", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ErrorMessage"] = "Hệ thống hiện đang tạm đóng đăng ký tài khoản mới theo chính sách quản trị.";
+                return RedirectToAction("Login");
+            }
+
             ViewData["ReturnUrl"] = returnUrl;
 
             if (!ModelState.IsValid)

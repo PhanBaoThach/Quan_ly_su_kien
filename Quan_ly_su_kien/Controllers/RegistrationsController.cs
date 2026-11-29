@@ -27,6 +27,12 @@ namespace Quan_ly_su_kien.Controllers
 
         public async Task<IActionResult> MyTickets(string? status, string? search)
         {
+            if (!User.IsInRole("Attendee") && !User.IsInRole("Admin"))
+            {
+                TempData["ErrorMessage"] = "Chức năng xem vé cá nhân chỉ dành cho tài khoản Người tham gia.";
+                return RedirectToAction("Index", "Home");
+            }
+
             var currentUser = await _userManager.GetUserAsync(User);
             if (currentUser == null)
             {
@@ -122,13 +128,25 @@ namespace Quan_ly_su_kien.Controllers
         }
 
         [HttpGet]
-        [AllowAnonymous]
         public async Task<IActionResult> Book(int eventId, int? ticketTypeId)
         {
-            ApplicationUser? currentUser = null;
-            if (User.Identity?.IsAuthenticated == true)
+            var maintenanceConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Chế Độ Bảo Trì" || c.ConfigKey == "MaintenanceMode");
+            if (maintenanceConfig != null && maintenanceConfig.ConfigValue.Equals("True", StringComparison.OrdinalIgnoreCase) && !User.IsInRole("Admin"))
             {
-                currentUser = await _userManager.GetUserAsync(User);
+                TempData["ErrorMessage"] = "Hệ thống đang trong chế độ bảo trì định kỳ. Quý khách vui lòng quay lại sau.";
+                return RedirectToAction("EventDetail", "Home", new { id = eventId });
+            }
+
+            if (!User.IsInRole("Attendee"))
+            {
+                TempData["ErrorMessage"] = "Chức năng đăng ký vé chỉ dành cho tài khoản Người tham gia.";
+                return RedirectToAction("EventDetail", "Home", new { id = eventId });
+            }
+
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser == null)
+            {
+                return Challenge();
             }
 
             var eventItem = await _context.Events
@@ -141,7 +159,7 @@ namespace Quan_ly_su_kien.Controllers
                 return NotFound("Không tìm thấy thông tin sự kiện.");
             }
 
-            if (eventItem.Status != "Open" || eventItem.EndDate <= DateTime.Now)
+            if (eventItem.Status != "Open")
             {
                 TempData["ErrorMessage"] = "Sự kiện hiện không mở đăng ký vé hoặc đã kết thúc.";
                 return RedirectToAction("EventDetail", "Home", new { id = eventId });
@@ -172,9 +190,9 @@ namespace Quan_ly_su_kien.Controllers
                 OrganizerName = eventItem.Organizer?.FullName ?? eventItem.Organizer?.UserName ?? "Ban tổ chức",
                 TicketTypeId = selectedTicketId,
                 Quantity = 1,
-                FullName = currentUser?.FullName ?? string.Empty,
-                Email = currentUser?.Email ?? string.Empty,
-                PhoneNumber = currentUser?.PhoneNumber,
+                FullName = currentUser.FullName ?? currentUser.UserName ?? string.Empty,
+                Email = currentUser.Email ?? string.Empty,
+                PhoneNumber = currentUser.PhoneNumber,
                 AvailableTickets = availableTickets
             };
 
@@ -182,51 +200,26 @@ namespace Quan_ly_su_kien.Controllers
         }
 
         [HttpPost]
-        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Book(BookingViewModel model)
         {
-            ApplicationUser? currentUser = null;
-            if (User.Identity?.IsAuthenticated == true)
+            var maintenanceConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Chế Độ Bảo Trì" || c.ConfigKey == "MaintenanceMode");
+            if (maintenanceConfig != null && maintenanceConfig.ConfigValue.Equals("True", StringComparison.OrdinalIgnoreCase) && !User.IsInRole("Admin"))
             {
-                currentUser = await _userManager.GetUserAsync(User);
+                TempData["ErrorMessage"] = "Hệ thống đang trong chế độ bảo trì định kỳ. Quý khách vui lòng quay lại sau.";
+                return RedirectToAction("EventDetail", "Home", new { id = model.EventId });
             }
 
+            if (!User.IsInRole("Attendee"))
+            {
+                TempData["ErrorMessage"] = "Chức năng đăng ký vé chỉ dành cho tài khoản Người tham gia.";
+                return RedirectToAction("EventDetail", "Home", new { id = model.EventId });
+            }
+
+            var currentUser = await _userManager.GetUserAsync(User);
             if (currentUser == null)
             {
-                if (string.IsNullOrWhiteSpace(model.Email) || string.IsNullOrWhiteSpace(model.FullName))
-                {
-                    ModelState.AddModelError("Email", "Vui lòng nhập họ và tên cùng email để nhận vé điện tử.");
-                }
-                else
-                {
-                    var existingUser = await _userManager.FindByEmailAsync(model.Email.Trim());
-                    if (existingUser != null)
-                    {
-                        currentUser = existingUser;
-                    }
-                    else
-                    {
-                        var baseName = model.Email.Trim().Split('@')[0];
-                        var cleanName = char.ToUpper(baseName[0]) + (baseName.Length > 1 ? baseName[1..] : "");
-                        currentUser = new ApplicationUser
-                        {
-                            UserName = cleanName + new Random().Next(100, 999),
-                            Email = model.Email.Trim(),
-                            FullName = model.FullName.Trim(),
-                            PhoneNumber = model.PhoneNumber?.Trim(),
-                            EmailConfirmed = true,
-                            IsActive = true,
-                            CreatedAt = DateTime.Now
-                        };
-                        var createResult = await _userManager.CreateAsync(currentUser, "User@123");
-                        if (createResult.Succeeded)
-                        {
-                            await _userManager.AddToRoleAsync(currentUser, "Attendee");
-                        }
-                    }
-                    await _signInManager.SignInAsync(currentUser, isPersistent: true);
-                }
+                return Challenge();
             }
 
             var eventItem = await _context.Events
@@ -239,7 +232,7 @@ namespace Quan_ly_su_kien.Controllers
                 return NotFound("Không tìm thấy sự kiện tương ứng.");
             }
 
-            if (eventItem.Status != "Open" || eventItem.EndDate <= DateTime.Now)
+            if (eventItem.Status != "Open")
             {
                 TempData["ErrorMessage"] = "Sự kiện đã kết thúc hoặc không mở đăng ký vé.";
                 return RedirectToAction("EventDetail", "Home", new { id = model.EventId });
@@ -257,6 +250,18 @@ namespace Quan_ly_su_kien.Controllers
                 ModelState.AddModelError("Quantity", $"Số lượng vé còn lại trong hệ thống chỉ còn {ticketType.QuantityAvailable} vé.");
             }
 
+            var maxTicketsConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Số Vé Tối Đa Mỗi Người" || c.ConfigKey == "MaxTicketsPerUser");
+            int maxPerUser = 5;
+            if (maxTicketsConfig != null && int.TryParse(maxTicketsConfig.ConfigValue, out int parsedMax) && parsedMax > 0)
+            {
+                maxPerUser = parsedMax;
+            }
+
+            if (model.Quantity > maxPerUser)
+            {
+                ModelState.AddModelError("Quantity", $"Số lượng vé đặt ({model.Quantity}) vượt quá giới hạn tối đa {maxPerUser} vé cho mỗi người dùng theo quy định của hệ thống.");
+            }
+
             int currentRegisteredTickets = eventItem.Registrations?
                 .Where(r => r.Status != "Cancelled")
                 .Sum(r => r.Quantity) ?? 0;
@@ -266,7 +271,7 @@ namespace Quan_ly_su_kien.Controllers
                 ModelState.AddModelError("Quantity", "Số lượng vé đăng ký vượt quá tổng công suất tiếp nhận của sự kiện.");
             }
 
-            if (!ModelState.IsValid || currentUser == null)
+            if (!ModelState.IsValid)
             {
                 model.EventTitle = eventItem.Title;
                 model.EventLocation = eventItem.Location;
@@ -282,6 +287,7 @@ namespace Quan_ly_su_kien.Controllers
 
             decimal totalPrice = ticketType!.Price * model.Quantity;
             string qrCode = $"EM-{eventItem.Id:D3}-{ticketType.Id:D2}-{Guid.NewGuid().ToString("N")[..8].ToUpper()}";
+            bool isFree = totalPrice == 0;
 
             var registration = new Registration
             {
@@ -290,31 +296,165 @@ namespace Quan_ly_su_kien.Controllers
                 TicketTypeId = model.TicketTypeId,
                 Quantity = model.Quantity,
                 TotalPrice = totalPrice,
-                Status = "Confirmed",
+                Status = isFree ? "Confirmed" : "Pending",
                 CheckInStatus = false,
                 QrCode = qrCode,
                 RegisteredAt = DateTime.Now
             };
 
-            ticketType.QuantityAvailable -= model.Quantity;
-
-            var notification = new Notification
+            if (isFree)
             {
-                UserId = currentUser.Id,
-                Title = "Đăng ký vé thành công",
-                Message = $"Bạn đã đăng ký thành công {model.Quantity} vé '{ticketType.TypeName}' cho sự kiện '{eventItem.Title}'. Mã vé: {qrCode}.",
-                IsRead = false,
-                CreatedAt = DateTime.Now
-            };
+                ticketType.QuantityAvailable = Math.Max(0, ticketType.QuantityAvailable - model.Quantity);
+                ticketType.SoldQuantity += model.Quantity;
+
+                var notification = new Notification
+                {
+                    UserId = currentUser.Id,
+                    Title = "Đăng ký vé miễn phí thành công",
+                    Message = $"Bạn đã đăng ký thành công {model.Quantity} vé miễn phí '{ticketType.TypeName}' cho sự kiện '{eventItem.Title}'. Mã vé: {qrCode}.",
+                    IsRead = false,
+                    CreatedAt = DateTime.Now
+                };
+                _context.Notifications.Add(notification);
+            }
 
             _context.Registrations.Add(registration);
-            _context.Notifications.Add(notification);
+            await _context.SaveChangesAsync();
+
+            if (isFree)
+            {
+                TempData["SuccessMessage"] = $"Chúc mừng! Bạn đã đăng ký thành công {model.Quantity} vé miễn phí cho sự kiện '{eventItem.Title}'.";
+                return RedirectToAction(nameof(TicketDetails), new { id = registration.Id });
+            }
+
+            return RedirectToAction(nameof(Payment), new { id = registration.Id });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Payment(int id)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser == null)
+            {
+                return Challenge();
+            }
+
+            var registration = await _context.Registrations
+                .Include(r => r.Event)
+                    .ThenInclude(e => e!.Category)
+                .Include(r => r.Event)
+                    .ThenInclude(e => e!.Organizer)
+                .Include(r => r.TicketType)
+                .Include(r => r.User)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (registration == null)
+            {
+                return NotFound("Không tìm thấy đơn đăng ký vé.");
+            }
+
+            if (registration.UserId != currentUser.Id && !User.IsInRole("Admin"))
+            {
+                return Forbid();
+            }
+
+            if (registration.Status == "Confirmed")
+            {
+                TempData["SuccessMessage"] = "Đơn vé này đã được thanh toán thành công!";
+                return RedirectToAction(nameof(TicketDetails), new { id = registration.Id });
+            }
+
+            if (registration.Status == "Cancelled")
+            {
+                TempData["ErrorMessage"] = "Đơn vé này đã bị hủy.";
+                return RedirectToAction("EventDetail", "Home", new { id = registration.EventId });
+            }
+
+            return View(registration);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmPayment(int id, string paymentMethod, string? bankCode)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser == null)
+            {
+                return Challenge();
+            }
+
+            var registration = await _context.Registrations
+                .Include(r => r.Event)
+                .Include(r => r.TicketType)
+                .Include(r => r.User)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (registration == null)
+            {
+                return NotFound("Không tìm thấy đơn đăng ký vé.");
+            }
+
+            if (registration.UserId != currentUser.Id && !User.IsInRole("Admin"))
+            {
+                return Forbid();
+            }
+
+            if (registration.Status == "Confirmed")
+            {
+                return RedirectToAction(nameof(TicketDetails), new { id = registration.Id });
+            }
+
+            registration.Status = "Confirmed";
+
+            if (registration.TicketType != null)
+            {
+                registration.TicketType.QuantityAvailable = Math.Max(0, registration.TicketType.QuantityAvailable - registration.Quantity);
+                registration.TicketType.SoldQuantity += registration.Quantity;
+            }
+
+            if (registration.User != null)
+            {
+                var methodName = paymentMethod == "ATM" ? $"Thẻ ATM ngân hàng {bankCode ?? "Nội địa"}" : "Chuyển khoản VietQR";
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = registration.UserId,
+                    Title = "[Thanh Toán] Đã thanh toán vé thành công",
+                    Message = $"Đơn vé #{registration.Id:D6} cho sự kiện '{registration.Event?.Title}' đã được thanh toán thành công ({registration.TotalPrice:N0} ₫ qua {methodName}). Mã vé QR của bạn: {registration.QrCode}.",
+                    IsRead = false,
+                    CreatedAt = DateTime.Now
+                });
+            }
 
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = $"Chúc mừng! Bạn đã đăng ký thành công {model.Quantity} vé cho sự kiện '{eventItem.Title}'.";
-
+            TempData["SuccessMessage"] = $"Thanh toán thành công {registration.TotalPrice:N0} ₫! Vé điện tử của bạn đã được kích hoạt.";
             return RedirectToAction(nameof(TicketDetails), new { id = registration.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelPendingPayment(int id)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser == null)
+            {
+                return Challenge();
+            }
+
+            var registration = await _context.Registrations.FindAsync(id);
+            if (registration != null && registration.Status == "Pending")
+            {
+                if (registration.UserId != currentUser.Id && !User.IsInRole("Admin"))
+                {
+                    return Forbid();
+                }
+
+                registration.Status = "Cancelled";
+                await _context.SaveChangesAsync();
+                TempData["ErrorMessage"] = "Đã hủy đơn đăng ký vé.";
+                return RedirectToAction("EventDetail", "Home", new { id = registration.EventId });
+            }
+            return RedirectToAction("MyTickets");
         }
 
         [HttpPost]

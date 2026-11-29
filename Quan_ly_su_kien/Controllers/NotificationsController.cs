@@ -161,7 +161,13 @@ namespace Quan_ly_su_kien.Controllers
         private async Task EnsureRemindersGeneratedAsync(ApplicationUser user, IList<string> roles)
         {
             var now = DateTime.Now;
-            var reminderThreshold = now.AddDays(7);
+            var reminderConfig = await _context.SystemConfigs.FirstOrDefaultAsync(c => c.ConfigKey == "Số Ngày Nhắc Lịch" || c.ConfigKey == "NotificationReminderDays");
+            int reminderDays = 3;
+            if (reminderConfig != null && int.TryParse(reminderConfig.ConfigValue, out int parsedDays) && parsedDays > 0)
+            {
+                reminderDays = parsedDays;
+            }
+            var reminderThreshold = now.AddDays(reminderDays);
             var isOrganizer = roles.Contains("Organizer");
             var isAdmin = roles.Contains("Admin");
 

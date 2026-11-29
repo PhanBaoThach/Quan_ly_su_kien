@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Quản Lý Cấu Hình Hệ Thống";
     Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
-    var maintenanceConfig = Model.FirstOrDefault(c => c.ConfigKey == "MaintenanceMode");
+    var maintenanceConfig = Model.FirstOrDefault(c => c.ConfigKey == "Chế Độ Bảo Trì" || c.ConfigKey == "MaintenanceMode");
     var isMaintenance = maintenanceConfig != null && maintenanceConfig.ConfigValue.Equals("True", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -85,7 +85,7 @@
                     <div>
                         <div class="text-muted small fw-semibold">NHẮC LỊCH TRƯỚC</div>
                         <div class="fs-3 fw-bold text-info mt-1">
-                            @(Model.FirstOrDefault(c => c.ConfigKey == "NotificationReminderDays")?.ConfigValue ?? "3") Ngày
+                            @(Model.FirstOrDefault(c => c.ConfigKey == "Số Ngày Nhắc Lịch" || c.ConfigKey == "NotificationReminderDays")?.ConfigValue ?? "3") Ngày
                         </div>
                         <small class="text-muted">Thời hạn gửi thông báo nhắc nhở</small>
                     </div>
@@ -104,7 +104,7 @@
             </h5>
             <span class="badge bg-light text-muted border px-2 py-1">Thay đổi trực tiếp giá trị và bấm "Lưu Tất Cả"</span>
         </div>
-        <form id="configsBatchForm" asp-action="SaveConfigs" method="post">
+        <form id="configsBatchForm" action="/Admin/SaveConfigs" method="post">
             @Html.AntiForgeryToken()
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -141,7 +141,7 @@
                                 <td>
                                     @if (isBool)
                                     {
-                                        <select name="configs[@conf.ConfigKey]" class="form-select form-select-sm rounded-pill fw-semibold @(conf.ConfigValue == "True" ? "border-success text-success" : "border-secondary text-secondary")" style="max-width: 180px;">
+                                        <select name="configs[@conf.Id]" class="form-select form-select-sm rounded-pill fw-semibold @(conf.ConfigValue == "True" ? "border-success text-success" : "border-secondary text-secondary")" style="max-width: 180px;">
                                             @if (conf.ConfigValue == "True")
                                             {
                                                 <option value="True" selected>Bật (True)</option>
@@ -156,7 +156,7 @@
                                     }
                                     else
                                     {
-                                        <input type="text" name="configs[@conf.ConfigKey]" value="@conf.ConfigValue" class="form-control form-control-sm rounded-3" />
+                                        <input type="text" name="configs[@conf.Id]" value="@conf.ConfigValue" class="form-control form-control-sm rounded-3" />
                                     }
                                 </td>
                                 <td>
@@ -190,13 +190,13 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form asp-action="CreateConfig" method="post">
+            <form action="/Admin/CreateConfig" method="post">
                 @Html.AntiForgeryToken()
                 <div class="modal-body py-3">
                     <div class="mb-3">
                         <label class="form-label fw-semibold small text-muted">Khóa cấu hình (Key) *</label>
-                        <input type="text" name="ConfigKey" class="form-control rounded-3" placeholder="Ví dụ: MaxUploadSizeMB, BannerText..." required />
-                        <small class="text-muted">Tên định danh duy nhất (viết liền hoặc PascalCase).</small>
+                        <input type="text" name="ConfigKey" class="form-control rounded-3" placeholder="Ví dụ: Giới Hạn Tải Lên, Nội Dung Banner..." required />
+                        <small class="text-muted">Tên tham số cấu hình hệ thống bằng tiếng Việt.</small>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold small text-muted">Giá trị cấu hình (Value) *</label>
@@ -227,7 +227,7 @@
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <form asp-action="EditConfig" method="post">
+                <form action="/Admin/EditConfig" method="post">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="Id" value="@conf.Id" />
                     <div class="modal-body py-3">
@@ -265,8 +265,9 @@
                 </div>
                 <div class="d-flex justify-content-center gap-2 mt-3">
                     <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
-                    <form asp-action="DeleteConfig" asp-route-id="@conf.Id" method="post">
+                    <form action="/Admin/DeleteConfig" method="post">
                         @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@conf.Id" />
                         <button type="submit" class="btn btn-danger rounded-pill px-3">Xác nhận xóa</button>
                     </form>
                 </div>

@@ -1,5 +1,6 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject Quan_ly_su_kien.Data.ApplicationDbContext DbContext
 @{
     ApplicationUser? currentUser = null;
     IList<string>? userRoles = null;
@@ -11,6 +12,8 @@
             userRoles = await UserManager.GetRolesAsync(currentUser);
         }
     }
+    var maintenanceConfig = DbContext.SystemConfigs.FirstOrDefault(c => c.ConfigKey == "Chế Độ Bảo Trì" || c.ConfigKey == "MaintenanceMode");
+    bool isMaintenanceActive = maintenanceConfig != null && maintenanceConfig.ConfigValue.Equals("True", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -58,7 +61,7 @@
                         </a>
                     </li>
 
-                    @if (SignInManager.IsSignedIn(User))
+                    @if (SignInManager.IsSignedIn(User) && User.IsInRole("Attendee"))
                     {
                         <li class="nav-item">
                             <a class="nav-link text-white-50 px-2 fw-medium text-nowrap" asp-controller="Registrations" asp-action="MyTickets">
@@ -175,11 +178,14 @@
                                         <i class="fas fa-user-circle me-2 text-primary"></i> Thông tin cá nhân
                                     </a>
                                 </li>
-                                <li>
-                                    <a class="dropdown-item py-2" asp-controller="Registrations" asp-action="MyTickets">
-                                        <i class="fas fa-ticket-alt me-2 text-info"></i> Vé của tôi
-                                    </a>
-                                </li>
+                                @if (User.IsInRole("Attendee"))
+                                {
+                                    <li>
+                                        <a class="dropdown-item py-2" asp-controller="Registrations" asp-action="MyTickets">
+                                            <i class="fas fa-ticket-alt me-2 text-info"></i> Vé của tôi
+                                        </a>
+                                    </li>
+                                }
                                 <li>
                                     <a class="dropdown-item py-2" asp-controller="Notifications" asp-action="Index">
                                         <i class="fas fa-bell me-2 text-warning"></i> Thông báo &amp; Nhắc lịch
@@ -251,6 +257,13 @@
             </div>
         </div>
     </nav>
+    @if (isMaintenanceActive)
+    {
+        <div class="bg-warning text-dark py-2 px-3 text-center fw-bold shadow-sm d-flex justify-content-center align-items-center gap-2">
+            <i class="fas fa-tools"></i>
+            <span>HỆ THỐNG ĐANG BẢO TRÌ: Quản trị viên đang tiến hành nâng cấp. Một số tính năng có thể tạm dừng.</span>
+        </div>
+    }
 
     <!-- Thông báo hệ thống Flash Messages -->
     <div class="container mt-3">
