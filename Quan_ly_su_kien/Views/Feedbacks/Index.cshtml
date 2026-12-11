@@ -1,0 +1,158 @@
+﻿@model IEnumerable<Quan_ly_su_kien.Models.EventFeedback>
+@{
+    ViewData["Title"] = "Quản lý phản hồi & đánh giá sự kiện";
+    var events = ViewBag.Events as List<Quan_ly_su_kien.Models.Event>;
+    int? selectedEventId = ViewBag.SelectedEventId;
+    int? selectedRating = ViewBag.SelectedRating;
+}
+
+<div class="container py-4">
+    <!-- Tiêu đề & Bộ lọc -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <h2 class="fw-bold mb-1">Quản Lý Phản Hồi & Đánh Giá</h2>
+            <p class="text-muted mb-0">Theo dõi nhận xét của người tham dự và kiểm duyệt nội dung hiển thị</p>
+        </div>
+
+        <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2">
+            <select name="eventId" class="form-select" style="min-width: 220px;">
+                <option value="">-- Tất cả sự kiện --</option>
+                @if (events != null)
+                {
+                    foreach (var ev in events)
+                    {
+                        <option value="@ev.Id" selected="@(selectedEventId == ev.Id)">@ev.Title</option>
+                    }
+                }
+            </select>
+
+            <select name="rating" class="form-select" style="width: 150px;">
+                <option value="">-- Số sao --</option>
+                @for (int i = 5; i >= 1; i--)
+                {
+                    <option value="@i" selected="@(selectedRating == i)">@i sao</option>
+                }
+            </select>
+
+            <button type="submit" class="btn btn-primary text-nowrap">
+                <i class="fas fa-filter me-1"></i> Lọc
+            </button>
+        </form>
+    </div>
+
+    <!-- 3 Thẻ chỉ số tổng quan -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-primary text-white h-100">
+                <div class="card-body">
+                    <h6 class="text-uppercase opacity-75">Tổng Số Đánh Giá</h6>
+                    <h3 class="fw-bold mb-0">@ViewBag.TotalFeedbacks lượt</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-warning text-dark h-100">
+                <div class="card-body">
+                    <h6 class="text-uppercase opacity-75">Điểm Đánh Giá Trung Bình</h6>
+                    <h3 class="fw-bold mb-0">@ViewBag.AverageRating / 5.0 <i class="fas fa-star"></i></h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-secondary text-white h-100">
+                <div class="card-body">
+                    <h6 class="text-uppercase opacity-75">Phản Hồi Đang Ẩn</h6>
+                    <h3 class="fw-bold mb-0">@ViewBag.HiddenCount bình luận</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bảng danh sách phản hồi -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Người Đánh Giá</th>
+                            <th>Sự Kiện</th>
+                            <th>Mức Sao</th>
+                            <th style="width: 35%;">Nội Dung Nhận Xét</th>
+                            <th>Ngày Gửi</th>
+                            <th>Trạng Thái</th>
+                            <th class="text-end">Thao Tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">
+                                    Chưa có đánh giá hoặc phản hồi nào phù hợp với bộ lọc.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr class="@(item.IsHidden ? "table-secondary opacity-75" : "")">
+                                    <td>
+                                        <div class="fw-semibold">@(item.User?.FullName ?? item.User?.UserName ?? "Người dùng")</div>
+                                        <small class="text-muted">@item.User?.Email</small>
+                                    </td>
+                                    <td class="fw-medium text-primary">@(item.Event?.Title ?? "Sự kiện")</td>
+                                    <td>
+                                        <span class="text-warning fw-bold">
+                                            @for (int s = 1; s <= 5; s++)
+                                            {
+                                                if (s <= item.Rating)
+                                                {
+                                                    <i class="fas fa-star"></i>
+                                                }
+                                                else
+                                                {
+                                                    <i class="far fa-star"></i>
+                                                }
+                                            }
+                                        </span>
+                                    </td>
+                                    <td>@item.Comment</td>
+                                    <td><small>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small></td>
+                                    <td>
+                                        @if (item.IsHidden)
+                                        {
+                                            <span class="badge bg-secondary">Đang ẩn</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">Hiển thị</span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <form asp-action="ToggleHide" asp-route-id="@item.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm @(item.IsHidden ? "btn-outline-success" : "btn-outline-warning") me-1">
+                                                <i class="fas @(item.IsHidden ? "fa-eye" : "fa-eye-slash")"></i>
+                                                @(item.IsHidden ? "Hiện" : "Ẩn")
+                                            </button>
+                                        </form>
+
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa phản hồi này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="fas fa-trash"></i> Xóa
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
