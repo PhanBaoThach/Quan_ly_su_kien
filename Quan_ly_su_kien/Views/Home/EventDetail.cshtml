@@ -149,44 +149,102 @@
                 }
             </div>
             <!-- Khu vực Đánh giá & Phản hồi sự kiện -->
-            <div class="card border-0 shadow-sm mt-4">
-                <div class="card-header bg-white py-3">
-                    <h5 class="fw-bold mb-0"><i class="fas fa-star text-warning me-2"></i>Đánh Giá & Nhận Xét Sự Kiện</h5>
+            @{
+                var visibleFeedbacks = Model.Feedbacks?
+                .Where(f => !f.IsHidden)
+                .OrderByDescending(f => f.CreatedAt)
+                .ToList() ?? new List<EventFeedback>();
+                double avgRating = visibleFeedbacks.Any() ? visibleFeedbacks.Average(f => f.Rating) : 0;
+            }
+
+            <div class="card border-0 shadow-sm mt-4 mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0"><i class="fas fa-star text-warning me-2"></i>Đánh Giá & Nhận Xét</h5>
+                    @if (visibleFeedbacks.Any())
+                    {
+                        <span class="badge bg-warning-subtle text-dark border px-3 py-2 rounded-pill">
+                            <i class="fas fa-star text-warning me-1"></i>@avgRating.ToString("0.0") / 5.0 (@visibleFeedbacks.Count)
+                        </span>
+                    }
                 </div>
                 <div class="card-body">
+                    <!-- Hiển thị thông báo kết quả gửi đánh giá (nếu có) -->
+                    @if (TempData["SuccessMessage"] != null)
+                    {
+                        <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+                    }
+                    @if (TempData["ErrorMessage"] != null)
+                    {
+                        <div class="alert alert-danger py-2 small">@TempData["ErrorMessage"]</div>
+                    }
+
+                    <!-- Form gửi đánh giá -->
                     @if (User.Identity != null && User.Identity.IsAuthenticated)
                     {
-                        <form asp-controller="Feedbacks" asp-action="Create" method="post" class="mb-3">
+                        <form asp-controller="Feedbacks" asp-action="Create" method="post" class="mb-4 pb-3 border-bottom">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="eventId" value="@Model.Id" />
 
-                            <div class="row g-3 align-items-end">
-                                <div class="col-md-3">
-                                    <label class="form-label fw-semibold">Mức độ hài lòng</label>
-                                    <select name="rating" class="form-select" required>
-                                        <option value="5">⭐⭐⭐⭐⭐ (5 sao - Tuyệt vời)</option>
-                                        <option value="4">⭐⭐⭐⭐ (4 sao - Rất tốt)</option>
-                                        <option value="3">⭐⭐⭐ (3 sao - Bình thường)</option>
-                                        <option value="2">⭐⭐ (2 sao - Chưa hài lòng)</option>
-                                        <option value="1">⭐ (1 sao - Tệ)</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-7">
-                                    <label class="form-label fw-semibold">Nội dung bình luận</label>
-                                    <input type="text" name="comment" class="form-control" placeholder="Chia sẻ cảm nhận của bạn về sự kiện..." required />
-                                </div>
-                                <div class="col-md-2">
-                                    <button type="submit" class="btn btn-primary w-100">
-                                        <i class="fas fa-paper-plane me-1"></i> Gửi đánh giá
-                                    </button>
-                                </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold small mb-1">Mức độ hài lòng</label>
+                                <select name="rating" class="form-select form-select-sm" required>
+                                    <option value="5">⭐⭐⭐⭐⭐ (5 sao - Tuyệt vời)</option>
+                                    <option value="4">⭐⭐⭐⭐ (4 sao - Rất tốt)</option>
+                                    <option value="3">⭐⭐⭐ (3 sao - Bình thường)</option>
+                                    <option value="2">⭐⭐ (2 sao - Chưa hài lòng)</option>
+                                    <option value="1">⭐ (1 sao - Tệ)</option>
+                                </select>
                             </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-semibold small mb-1">Nội dung bình luận</label>
+                                <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="Chia sẻ cảm nhận của bạn về sự kiện..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill fw-semibold">
+                                <i class="fas fa-paper-plane me-1"></i> Gửi đánh giá
+                            </button>
                         </form>
                     }
                     else
                     {
-                        <div class="alert alert-info mb-0">
-                            Vui lòng <a asp-controller="Account" asp-action="Login" class="fw-bold">đăng nhập</a> và đặt vé tham gia sự kiện để gửi đánh giá.
+                        <div class="alert alert-info small mb-3">
+                            Vui lòng <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="fw-bold">đăng nhập</a> và đặt vé tham gia sự kiện để gửi đánh giá.
+                        </div>
+                    }
+
+                    <!-- Danh sách nhận xét công khai -->
+                    @if (!visibleFeedbacks.Any())
+                    {
+                        <div class="text-center text-muted small py-2">
+                            Chưa có đánh giá nào cho sự kiện này. Hãy là người đầu tiên chia sẻ cảm nhận!
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-3" style="max-height: 360px; overflow-y: auto;">
+                            @foreach (var fb in visibleFeedbacks)
+                            {
+                                var reviewerName = fb.User?.FullName ?? fb.User?.UserName ?? "Người tham dự";
+                                <div class="p-3 bg-light rounded-3 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold me-2" style="width: 30px; height: 30px; font-size: 0.8rem;">
+                                                @reviewerName.Substring(0, 1).ToUpper()
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold text-dark small">@reviewerName</div>
+                                                <small class="text-muted" style="font-size: 0.72rem;">@fb.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                                            </div>
+                                        </div>
+                                        <div class="text-warning small">
+                                            @for (int i = 1; i <= 5; i++)
+                                            {
+                                                <i class="@(i <= fb.Rating ? "fas" : "far") fa-star"></i>
+                                            }
+                                        </div>
+                                    </div>
+                                    <p class="text-secondary small mb-0 mt-2">@fb.Comment</p>
+                                </div>
+                            }
                         </div>
                     }
                 </div>

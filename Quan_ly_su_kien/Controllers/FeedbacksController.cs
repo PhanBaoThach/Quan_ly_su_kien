@@ -18,7 +18,7 @@ namespace Quan_ly_su_kien.Controllers
             _userManager = userManager;
         }
 
-        // GET: /Feedbacks/Index (Trang quản lý đánh giá dành cho Ban tổ chức & Admin)
+        // GET: /Feedbacks/Index - Trang quản lý & kiểm duyệt đánh giá cho Admin/Organizer
         [Authorize(Roles = "Organizer,Admin")]
         public async Task<IActionResult> Index(int? eventId, int? rating)
         {
@@ -53,7 +53,7 @@ namespace Quan_ly_su_kien.Controllers
             return View(feedbacks);
         }
 
-        // POST: /Feedbacks/Create (Thành viên gửi đánh giá sau khi tham gia sự kiện)
+        // POST: /Feedbacks/Create - Ai đăng nhập cũng bình luận được
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
@@ -62,13 +62,9 @@ namespace Quan_ly_su_kien.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user == null) return Challenge();
 
-            // Kiểm tra người dùng đã đặt vé hợp lệ cho sự kiện này chưa
-            bool hasRegistered = await _context.Registrations
-                .AnyAsync(r => r.EventId == eventId && r.UserId == user.Id && r.Status == "Confirmed");
-
-            if (!hasRegistered)
+            if (string.IsNullOrWhiteSpace(comment))
             {
-                TempData["ErrorMessage"] = "Bạn chỉ có thể đánh giá những sự kiện mình đã đăng ký tham gia!";
+                TempData["ErrorMessage"] = "Vui lòng nhập nội dung bình luận!";
                 return RedirectToAction("EventDetail", "Home", new { id = eventId });
             }
 
@@ -77,7 +73,7 @@ namespace Quan_ly_su_kien.Controllers
                 EventId = eventId,
                 UserId = user.Id,
                 Rating = Math.Clamp(rating, 1, 5),
-                Comment = comment?.Trim() ?? string.Empty,
+                Comment = comment.Trim(),
                 IsHidden = false,
                 CreatedAt = DateTime.Now
             };
@@ -85,11 +81,11 @@ namespace Quan_ly_su_kien.Controllers
             _context.EventFeedbacks.Add(feedback);
             await _context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "Cảm ơn bạn đã gửi đánh giá cho sự kiện!";
+            TempData["SuccessMessage"] = "Đã đăng bình luận của bạn!";
             return RedirectToAction("EventDetail", "Home", new { id = eventId });
         }
 
-        // POST: /Feedbacks/ToggleHide/5 (Ẩn hoặc hiện bình luận vi phạm)
+        // POST: /Feedbacks/ToggleHide/5 - Admin/Organizer ẩn hoặc hiện bình luận
         [HttpPost]
         [Authorize(Roles = "Organizer,Admin")]
         [ValidateAntiForgeryToken]
@@ -108,7 +104,7 @@ namespace Quan_ly_su_kien.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /Feedbacks/Delete/5 (Xóa phản hồi)
+        // POST: /Feedbacks/Delete/5 - Admin/Organizer xóa bình luận từ trang quản lý
         [HttpPost]
         [Authorize(Roles = "Organizer,Admin")]
         [ValidateAntiForgeryToken]
@@ -122,6 +118,31 @@ namespace Quan_ly_su_kien.Controllers
 
             TempData["SuccessMessage"] = "Đã xóa phản hồi thành công!";
             return RedirectToAction(nameof(Index));
+        }
+
+        // POST: /Feedbacks/DeleteComment - Chính chủ hoặc Admin/Organizer xóa tại trang chi tiết sự kiện
+        [HttpPost]
+        [Authorize]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteComment(int id)
+        {
+            var feedback = await _context.EventFeedbacks.FindAsync(id);
+            if (feedback == null) return NotFound();
+
+            var currentUser = await _userManager.GetUserAsync(User);
+            bool isAdminOrOrg = User.IsInRole("Admin") || User.IsInRole("Organizer");
+
+            if (currentUser == null || (feedback.UserId != currentUser.Id && !isAdminOrOrg))
+            {
+                return Forbid();
+            }
+
+            int eventId = feedback.EventId;
+            _context.EventFeedbacks.Remove(feedback);
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Đã xóa bình luận.";
+            return RedirectToAction("EventDetail", "Home", new { id = eventId });
         }
     }
 }
